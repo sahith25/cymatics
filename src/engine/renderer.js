@@ -66,7 +66,7 @@ export class CymaticsRenderer {
     // Engine settings
     this.maxParticles = 100000;
     this.particleCount = 50000;
-    this.particleSize = 4.0;
+    this.particleSize = 2.0;
     this.damping = 0.94;
     this.brownianNoise = 0.0008;
     this.vibrationStrength = 0.015;
@@ -296,6 +296,14 @@ export class CymaticsRenderer {
   renderWebGL() {
     const gl = this.gl;
     const bg = this.theme.bg;
+    const isLightBg = (bg[0] + bg[1] + bg[2]) > 1.5;
+
+    // Use standard alpha blending on light backgrounds so dark particles don't add to white
+    if (isLightBg) {
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    } else {
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    }
 
     // Solid opaque background clear
     gl.clearColor(bg[0], bg[1], bg[2], 1.0);

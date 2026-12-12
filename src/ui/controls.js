@@ -200,13 +200,7 @@ export class UIControls {
 
     this.audioManager.onPitchDetected = (data) => {
       this.pitchText.textContent = `Dominant: ${data.frequency} Hz (m:${data.m}, n:${data.n})`;
-      this.mSlider.value = data.m;
-      this.nSlider.value = data.n;
-      this.mVal.textContent = data.m;
-      this.nVal.textContent = data.n;
-      this.renderer.m = data.m;
-      this.renderer.n = data.n;
-      this.updateModeDisplay();
+      this.applyHarmonicMode(data.m, data.n);
     };
 
     // Pure Tone Synth
@@ -219,6 +213,8 @@ export class UIControls {
         await this.audioManager.startSynth();
         this.synthToggleBtn.textContent = 'Stop Tone';
         this.synthToggleBtn.classList.add('bg-amber-500/30', 'border-amber-400');
+        const { m, n } = this.audioManager.mapFrequencyToMode(this.audioManager.synthFrequency);
+        this.applyHarmonicMode(m, n);
       }
     });
 
@@ -226,6 +222,10 @@ export class UIControls {
       const freq = parseInt(e.target.value);
       this.synthFreqVal.textContent = `${freq} Hz`;
       this.audioManager.setSynthFrequency(freq);
+      if (this.audioManager.isSynthPlaying) {
+        const { m, n } = this.audioManager.mapFrequencyToMode(freq);
+        this.applyHarmonicMode(m, n);
+      }
     });
 
     // Pitch Presets
@@ -240,6 +240,8 @@ export class UIControls {
           this.synthToggleBtn.textContent = 'Stop Tone';
           this.synthToggleBtn.classList.add('bg-amber-500/30', 'border-amber-400');
         }
+        const { m, n } = this.audioManager.mapFrequencyToMode(freq);
+        this.applyHarmonicMode(m, n);
       });
     });
 
@@ -346,6 +348,16 @@ export class UIControls {
       this.recordText.textContent = 'Start Recording';
       this.recordBtn.classList.remove('bg-red-500/20', 'border-red-400');
     }
+  }
+
+  applyHarmonicMode(m, n) {
+    this.mSlider.value = m;
+    this.nSlider.value = n;
+    this.mVal.textContent = m;
+    this.nVal.textContent = n;
+    this.renderer.m = m;
+    this.renderer.n = n;
+    this.updateModeDisplay();
   }
 
   updateModeDisplay() {

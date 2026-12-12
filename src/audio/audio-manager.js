@@ -134,6 +134,18 @@ export class AudioManager {
     this.isMicActive = false;
   }
 
+  /**
+   * Map an audible frequency (Hz) to Chladni harmonic integers (m, n).
+   */
+  mapFrequencyToMode(freq) {
+    const clamped = Math.min(Math.max(freq, 20), 4000);
+    // Log-like spread across [20 Hz, 4000 Hz] so low/mid/high tones all produce distinct modes
+    const normalized = Math.min(Math.max(Math.log2(clamped / 20) / Math.log2(4000 / 20), 0), 1);
+    const mVal = 1 + Math.floor(normalized * 9); // 1..10
+    const nVal = Math.min(12, mVal + 1 + (Math.floor(normalized * 17) % 4));
+    return { m: mVal, n: nVal };
+  }
+
   // Process FFT & Detect Peak Pitch
   update() {
     if (!this.isMicActive || !this.analyser) return null;
@@ -158,10 +170,7 @@ export class AudioManager {
 
     // Pitch to Chladni Mode (m, n) mapper
     if (this.autoPitchMapping && energy > 0.15 && dominantFreq > 50) {
-      // Map frequency range [100 Hz, 2400 Hz] into harmonic integers m [1..10], n [1..12]
-      const normalizedPitch = Math.min(Math.max((dominantFreq - 80) / 2000, 0), 1);
-      const mVal = 1 + Math.floor(normalizedPitch * 7);
-      const nVal = mVal + 1 + Math.floor((normalizedPitch * 5) % 4);
+      const { m: mVal, n: nVal } = this.mapFrequencyToMode(dominantFreq);
 
       if (this.onPitchDetected) {
         this.onPitchDetected({
