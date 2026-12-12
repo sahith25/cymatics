@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chladni Cymatics & Sound Geometry Sculptor</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%2300f3ff' opacity='0.2'/><path d='M50 10 Q70 50 50 90 Q30 50 50 10 Z' fill='%2300f3ff'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body class="bg-darkBg text-slate-100 font-sans overflow-hidden select-none">
+  <!-- Fullscreen WebGL Render Canvas -->
+  <canvas id="simCanvas" class="fixed inset-0 w-full h-full block cursor-crosshair z-0"></canvas>
+
+  <!-- Top Bar Stats Overlay -->
+  <header class="fixed top-4 left-4 z-20 flex items-center space-x-3 pointer-events-auto">
+    <div class="glass-panel px-4 py-2 rounded-2xl flex items-center space-x-3 border border-white/10 shadow-lg">
+      <div class="flex items-center space-x-2">
+        <div class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse shadow-glowCyan"></div>
+        <h1 class="font-bold text-sm tracking-wide bg-gradient-to-r from-cyan-400 via-teal-300 to-amber-300 bg-clip-text text-transparent">
+          CYMATICS
+        </h1>
+      </div>
+      <span class="text-xs text-white/30">|</span>
+      <div class="flex items-center space-x-3 text-xs font-mono text-slate-300">
+        <span id="modeDisplay" class="text-cyan-300 font-semibold">Square Mode (m:3, n:5)</span>
+        <span class="text-white/20">•</span>
+        <span id="fpsDisplay" class="text-slate-400">60 FPS</span>
+        <span class="text-white/20">•</span>
+        <span id="particleBadge" class="text-amber-400 font-medium">50,000 Particles</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Audio Spectrum & Dominant Pitch Badge -->
+  <div class="fixed top-4 right-4 z-20 pointer-events-auto flex items-center space-x-3">
+    <div id="audioStatusBadge" class="hidden glass-panel px-3 py-1.5 rounded-xl flex items-center space-x-2 border border-emerald-500/30">
+      <div class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></div>
+      <span id="pitchText" class="text-xs font-mono text-emerald-300">Dominant: 440 Hz</span>
+    </div>
+    
+    <button id="togglePanelBtn" class="glass-button px-3.5 py-2 rounded-xl text-xs font-medium flex items-center space-x-2 text-slate-200 hover:text-white">
+      <svg id="toggleIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+      <span>Controls</span>
+    </button>
+  </div>
+
+  <!-- Glassmorphism Floating Control Panel -->
+  <aside id="controlPanel" class="fixed right-4 top-16 bottom-4 w-96 z-20 glass-panel rounded-3xl p-5 flex flex-col transition-all duration-300 transform translate-x-0 border border-white/10 shadow-glass overflow-hidden pointer-events-auto">
+    <!-- Panel Navigation Tabs -->
+    <nav class="grid grid-cols-4 gap-1 p-1 bg-white/5 rounded-2xl mb-4 border border-white/5">
+      <button data-tab="tab-plate" class="tab-btn active px-2 py-2 text-xs font-semibold rounded-xl text-center text-slate-300 hover:text-white transition-all">
+        Plate
+      </button>
+      <button data-tab="tab-audio" class="tab-btn px-2 py-2 text-xs font-semibold rounded-xl text-center text-slate-300 hover:text-white transition-all">
+        Audio
+      </button>
+      <button data-tab="tab-color" class="tab-btn px-2 py-2 text-xs font-semibold rounded-xl text-center text-slate-300 hover:text-white transition-all">
+        Themes
+      </button>
+      <button data-tab="tab-export" class="tab-btn px-2 py-2 text-xs font-semibold rounded-xl text-center text-slate-300 hover:text-white transition-all">
+        Export
+      </button>
+    </nav>
+
+    <!-- Tab Content Sections (Scrollable) -->
+    <div class="flex-1 overflow-y-auto pr-1 space-y-5">
+      
+      <!-- TAB 1: PLATE & PHYSICS -->
+      <section id="tab-plate" class="tab-content space-y-4">
+        <div class="glass-card p-4 rounded-2xl space-y-3">
+          <label class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Plate Geometry</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="geomSquareBtn" class="geom-btn glass-button active py-2 rounded-xl text-xs font-medium flex items-center justify-center space-x-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><rect x="4" y="4" width="16" height="16" rx="2" stroke-width="2"/></svg>
+              <span>Square</span>
+            </button>
+            <button id="geomCircleBtn" class="geom-btn glass-button py-2 rounded-xl text-xs font-medium flex items-center justify-center space-x-2">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="12" cy="12" r="9" stroke-width="2"/></svg>
+              <span>Circular</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl space-y-4">
+          <div class="flex justify-between items-center">
+            <label class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Harmonic Modes (m, n)</label>
+            <span id="mnValDisplay" class="text-xs font-mono text-cyan-300 font-bold">m: 3 | n: 5</span>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Mode m</span>
+                <span id="mVal">3</span>
+              </div>
+              <input type="range" id="mSlider" min="1" max="12" step="1" value="3" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Mode n</span>
+                <span id="nVal">5</span>
+              </div>
+              <input type="range" id="nSlider" min="1" max="12" step="1" value="5" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Linear Ratio (a / b)</span>
+                <span id="ratioVal">1.0</span>
+              </div>
+              <input type="range" id="ratioSlider" min="0.1" max="3.0" step="0.1" value="1.0" class="w-full" />
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl space-y-4">
+          <label class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Particle Simulation</label>
+          
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Particle Count</span>
+                <span id="particleVal" class="font-mono">50,000</span>
+              </div>
+              <input type="range" id="particleSlider" min="10000" max="100000" step="5000" value="50000" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Vibration Strength</span>
+                <span id="vibVal">0.015</span>
+              </div>
+              <input type="range" id="vibSlider" min="0.002" max="0.05" step="0.002" value="0.015" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Brownian Noise</span>
+                <span id="noiseVal">0.0008</span>
+              </div>
+              <input type="range" id="noiseSlider" min="0.0001" max="0.003" step="0.0001" value="0.0008" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Damping Friction</span>
+                <span id="dampVal">0.94</span>
+              </div>
+              <input type="range" id="dampSlider" min="0.80" max="0.99" step="0.01" value="0.94" class="w-full" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: AUDIO INPUT & PURE TONE SYNTH -->
+      <section id="tab-audio" class="tab-content hidden space-y-4">
+        <!-- Live Mic Input -->
+        <div class="glass-card p-4 rounded-2xl space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Live Microphone Input</h3>
+              <p class="text-[11px] text-slate-400">FFT real-time pitch detection</p>
+            </div>
+            <button id="micToggleBtn" class="glass-button px-3 py-1.5 rounded-xl text-xs font-medium text-emerald-300 hover:bg-emerald-500/20">
+              Enable Mic
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-white/5">
+            <span class="text-xs text-slate-300">Auto Pitch-to-Mode Mapping</span>
+            <input type="checkbox" id="autoPitchToggle" class="w-4 h-4 accent-emerald-400 cursor-pointer" />
+          </div>
+
+          <!-- FFT Spectrum Overlay Canvas -->
+          <canvas id="fftCanvas" class="w-full h-16 bg-black/40 rounded-xl border border-white/5 mt-2"></canvas>
+        </div>
+
+        <!-- Pure Tone Generator -->
+        <div class="glass-card p-4 rounded-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-400">Pure Tone Synthesizer</h3>
+              <p class="text-[11px] text-slate-400">Sine Wave Audio Oscillator (20Hz - 4000Hz)</p>
+            </div>
+            <button id="synthToggleBtn" class="glass-button px-3.5 py-1.5 rounded-xl text-xs font-medium text-amber-300 hover:bg-amber-500/20">
+              Play Tone
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Frequency</span>
+                <span id="synthFreqVal" class="font-mono text-amber-300 font-bold">440 Hz</span>
+              </div>
+              <input type="range" id="synthFreqSlider" min="20" max="4000" step="1" value="440" class="w-full" />
+            </div>
+
+            <!-- Solfeggio / Resonant Pitch Presets -->
+            <div class="grid grid-cols-4 gap-1.5 pt-1">
+              <button data-freq="100" class="pitch-preset-btn glass-button py-1 text-[11px] rounded-lg text-slate-300 font-mono">100Hz</button>
+              <button data-freq="432" class="pitch-preset-btn glass-button py-1 text-[11px] rounded-lg text-slate-300 font-mono">432Hz</button>
+              <button data-freq="528" class="pitch-preset-btn glass-button py-1 text-[11px] rounded-lg text-slate-300 font-mono">528Hz</button>
+              <button data-freq="1000" class="pitch-preset-btn glass-button py-1 text-[11px] rounded-lg text-slate-300 font-mono">1kHz</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: VISUAL THEMES -->
+      <section id="tab-color" class="tab-content hidden space-y-4">
+        <div class="glass-card p-4 rounded-2xl space-y-3">
+          <label class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Visual Themes</label>
+          
+          <div class="grid grid-cols-1 gap-2">
+            <button data-theme="cosmicGold" class="theme-card-btn glass-card active p-3 rounded-xl flex items-center justify-between text-left transition-all">
+              <div class="flex items-center space-x-3">
+                <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-600 shadow-glowGold"></div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-100">Cosmic Gold</div>
+                  <div class="text-[10px] text-slate-400">Dark backdrop & golden luminescent sand</div>
+                </div>
+              </div>
+            </button>
+
+            <button data-theme="cyberElectric" class="theme-card-btn glass-card p-3 rounded-xl flex items-center justify-between text-left transition-all">
+              <div class="flex items-center space-x-3">
+                <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-cyan-400 to-fuchsia-600 shadow-glowCyan"></div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-100">Cyber Electric</div>
+                  <div class="text-[10px] text-slate-400">Indigo backdrop with cyan & violet glow</div>
+                </div>
+              </div>
+            </button>
+
+            <button data-theme="bioluminescentNeon" class="theme-card-btn glass-card p-3 rounded-xl flex items-center justify-between text-left transition-all">
+              <div class="flex items-center space-x-3">
+                <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-green-400 to-pink-500"></div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-100">Bioluminescent Neon</div>
+                  <div class="text-[10px] text-slate-400">Toxic green & neon pink trail blur</div>
+                </div>
+              </div>
+            </button>
+
+            <button data-theme="monochromaticSand" class="theme-card-btn glass-card p-3 rounded-xl flex items-center justify-between text-left transition-all">
+              <div class="flex items-center space-x-3">
+                <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-slate-200 to-slate-800"></div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-100">Monochromatic Sand</div>
+                  <div class="text-[10px] text-slate-400">Minimalist white plate with charcoal sand</div>
+                </div>
+              </div>
+            </button>
+
+            <button data-theme="deepOcean" class="theme-card-btn glass-card p-3 rounded-xl flex items-center justify-between text-left transition-all">
+              <div class="flex items-center space-x-3">
+                <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-teal-400 to-blue-600"></div>
+                <div>
+                  <div class="text-xs font-semibold text-slate-100">Deep Ocean</div>
+                  <div class="text-[10px] text-slate-400">Abyss blue backdrop & aquamarine glow</div>
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl space-y-4">
+          <label class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Render Effects</label>
+
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Particle Point Size</span>
+                <span id="pointSizeVal">2.0 px</span>
+              </div>
+              <input type="range" id="pointSizeSlider" min="1.0" max="6.0" step="0.5" value="2.0" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Motion Blur Trail Length</span>
+                <span id="trailVal">Medium</span>
+              </div>
+              <input type="range" id="trailSlider" min="0.05" max="0.5" step="0.05" value="0.25" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-300 mb-1">
+                <span>Core Glow Intensity</span>
+                <span id="glowVal">0.7</span>
+              </div>
+              <input type="range" id="glowSlider" min="0.0" max="1.5" step="0.1" value="0.7" class="w-full" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: EXPORT & RECORDING -->
+      <section id="tab-export" class="tab-content hidden space-y-4">
+        <div class="glass-card p-4 rounded-2xl space-y-4">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Capture Snapshot</h3>
+            <p class="text-[11px] text-slate-400">Save high-resolution PNG image of the resonant sand geometry.</p>
+          </div>
+
+          <button id="screenshotBtn" class="w-full glass-button py-2.5 rounded-xl text-xs font-medium text-cyan-300 hover:bg-cyan-500/20 flex items-center justify-center space-x-2">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h0.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            <span>Take Screenshot (PNG)</span>
+          </button>
+        </div>
+
+        <div class="glass-card p-4 rounded-2xl space-y-4">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-purple-400">Video Capture Recorder</h3>
+            <p class="text-[11px] text-slate-400">Record animation clip directly from canvas stream into WebM video.</p>
+          </div>
+
+          <button id="recordBtn" class="w-full glass-button py-2.5 rounded-xl text-xs font-medium text-purple-300 hover:bg-purple-500/20 flex items-center justify-center space-x-2">
+            <div id="recordDot" class="w-2.5 h-2.5 rounded-full bg-purple-400"></div>
+            <span id="recordText">Start Recording</span>
+          </button>
+        </div>
+      </section>
+
+    </div>
+  </aside>
+
+  <!-- Script Modules -->
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
