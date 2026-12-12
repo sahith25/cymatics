@@ -60,6 +60,7 @@ export class UIControls {
 
     // Audio Controls
     this.micToggleBtn = document.getElementById('micToggleBtn');
+    this.systemAudioToggleBtn = document.getElementById('systemAudioToggleBtn');
     this.autoPitchToggle = document.getElementById('autoPitchToggle');
     this.synthToggleBtn = document.getElementById('synthToggleBtn');
     this.synthFreqSlider = document.getElementById('synthFreqSlider');
@@ -180,19 +181,38 @@ export class UIControls {
       this.dampVal.textContent = val.toFixed(2);
     });
 
-    // Audio Mic & Synth
+    // Audio Mic, System Audio & Synth
+    const resetAudioButtons = () => {
+      this.micToggleBtn.textContent = 'Enable Mic';
+      this.micToggleBtn.classList.remove('bg-emerald-500/30', 'border-emerald-400');
+      this.systemAudioToggleBtn.textContent = 'System Audio';
+      this.systemAudioToggleBtn.classList.remove('bg-cyan-500/30', 'border-cyan-400');
+      this.audioStatusBadge.classList.add('hidden');
+    };
+
     this.micToggleBtn.addEventListener('click', async () => {
       const active = await this.audioManager.toggleMicrophone();
+      resetAudioButtons();
       if (active) {
         this.micToggleBtn.textContent = 'Disable Mic';
         this.micToggleBtn.classList.add('bg-emerald-500/30', 'border-emerald-400');
         this.audioStatusBadge.classList.remove('hidden');
-      } else {
-        this.micToggleBtn.textContent = 'Enable Mic';
-        this.micToggleBtn.classList.remove('bg-emerald-500/30', 'border-emerald-400');
-        this.audioStatusBadge.classList.add('hidden');
       }
     });
+
+    this.systemAudioToggleBtn.addEventListener('click', async () => {
+      const active = await this.audioManager.toggleSystemAudio();
+      resetAudioButtons();
+      if (active) {
+        this.systemAudioToggleBtn.textContent = 'Stop System';
+        this.systemAudioToggleBtn.classList.add('bg-cyan-500/30', 'border-cyan-400');
+        this.audioStatusBadge.classList.remove('hidden');
+      }
+    });
+
+    this.audioManager.onSystemAudioEnded = () => {
+      resetAudioButtons();
+    };
 
     this.autoPitchToggle.addEventListener('change', (e) => {
       this.audioManager.autoPitchMapping = e.target.checked;

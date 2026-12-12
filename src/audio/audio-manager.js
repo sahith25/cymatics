@@ -10,12 +10,15 @@ export class AudioManager {
     this.isSynthPlaying = false;
     this.synthFrequency = 440; // Default A4 note
 
-    // Mic & Analyser
+    // Mic & System Audio Analyser
     this.micStream = null;
     this.micSource = null;
+    this.systemStream = null;
+    this.systemSource = null;
     this.analyser = null;
     this.isMicActive = false;
-    this.autoPitchMapping = false;
+    this.isSystemAudioActive = false;
+    this.autoPitchMapping = true;
 
     // FFT Data Array
     this.fftBuffer = null;
@@ -23,6 +26,7 @@ export class AudioManager {
 
     // Callbacks
     this.onPitchDetected = null;
+    this.onSystemAudioEnded = null;
   }
 
   async initAudioContext() {
@@ -86,6 +90,18 @@ export class AudioManager {
     }
   }
 
+  ensureAnalyser() {
+    if (!this.analyser) {
+      this.analyser = this.audioCtx.createAnalyser();
+      this.analyser.fftSize = 2048;
+      this.analyser.smoothingTimeConstant = 0.8;
+
+      const bufferLength = this.analyser.frequencyBinCount;
+      this.fftBuffer = new Float32Array(bufferLength);
+      this.freqData = new Uint8Array(bufferLength);
+    }
+  }
+
   // --- Microphone & FFT Analysis ---
   async toggleMicrophone() {
     if (this.isMicActive) {
@@ -97,20 +113,20 @@ export class AudioManager {
   }
 
   async startMicrophone() {
+    this.stopSystemAudio();
     await this.initAudioContext();
     try {
-      this.micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      this.micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        },
+        video: false
+      });
+      this.ensureAnalyser();
       this.micSource = this.audioCtx.createMediaStreamSource(this.micStream);
-
-      this.analyser = this.audioCtx.createAnalyser();
-      this.analyser.fftSize = 2048;
-      this.analyser.smoothingTimeConstant = 0.8;
-
       this.micSource.connect(this.analyser);
-
-      const bufferLength = this.analyser.frequencyBinCount;
-      this.fftBuffer = new Float32Array(bufferLength);
-      this.freqData = new Uint8Array(bufferLength);
 
       this.isMicActive = true;
       return true;
@@ -130,8 +146,74 @@ export class AudioManager {
       this.micSource.disconnect();
       this.micSource = null;
     }
-    this.analyser = null;
     this.isMicActive = false;
+  }
+
+  // --- System / Tab Audio Capture (getDisplayMedia) ---
+  async toggleSystemAudio() {
+    if (this.isSystemAudioActive) {
+      this.stopSystemAudio();
+      return false;
+    } else {
+      return await this.startSystemAudio();
+    }
+  }
+
+  async startSystemAudio() {
+    this.stopMicrophone();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      alert("System/Tab audio capture (getDisplayMedia) is not supported in this browser.");
+      return false;
+    }
+
+    await this.initAudioContext();
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      });
+      this.systemStream = stream;
+
+      const audioTracks = stream.getAudioTracks();
+      if (audioTracks.length === 0) {
+        alert("No audio track was shared. Please make sure to check 'Share audio' in the browser dialog.");
+        this.stopSystemAudio();
+        return false;
+      }
+
+      this.ensureAnalyser();
+      this.systemSource = this.audioCtx.createMediaStreamSource(new MediaStream(audioTracks));
+      this.systemSource.connect(this.analyser);
+      this.isSystemAudioActive = true;
+
+      audioTracks[0].onended = () => {
+        this.stopSystemAudio();
+        if (this.onSystemAudioEnded) {
+          this.onSystemAudioEnded();
+        }
+      };
+      return true;
+    } catch (err) {
+      console.error("System audio capture error:", err);
+      this.stopSystemAudio();
+      return false;
+    }
+  }
+
+  stopSystemAudio() {
+    if (this.systemStream) {
+      this.systemStream.getTracks().forEach(track => track.stop());
+      this.systemStream = null;
+    }
+    if (this.systemSource) {
+      this.systemSource.disconnect();
+      this.systemSource = null;
+    }
+    this.isSystemAudioActive = false;
   }
 
   /**
@@ -148,7 +230,7 @@ export class AudioManager {
 
   // Process FFT & Detect Peak Pitch
   update() {
-    if (!this.isMicActive || !this.analyser) return null;
+    if ((!this.isMicActive && !this.isSystemAudioActive) || !this.analyser) return null;
 
     this.analyser.getByteFrequencyData(this.freqData);
     this.analyser.getFloatTimeDomainData(this.fftBuffer);
